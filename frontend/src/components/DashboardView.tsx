@@ -13,14 +13,17 @@ import {
   FolderKanban,
   Pencil,
   ArrowRight,
+  Users,
 } from 'lucide-react';
 import { Project } from '../types/index.js';
 import { EditProjectModal } from './EditProjectModal.js';
+import { ProjectMembersModal } from './ProjectMembersModal.js';
 
 export const DashboardView: React.FC = () => {
   const { currentWorkspace } = useAuthStore();
   const navigate = useNavigate();
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [membersProject, setMembersProject] = useState<Project | null>(null);
 
   const { data: dashboard, isLoading } = useQuery({
     queryKey: ['dashboard', currentWorkspace?.id],
@@ -152,13 +155,22 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => setEditingProject(proj)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 transition opacity-80 group-hover:opacity-100"
-                        title="Editar nombre y detalles del proyecto"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setMembersProject(proj)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 transition"
+                          title="Gestionar miembros y compartir proyecto"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setEditingProject(proj)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 transition opacity-80 group-hover:opacity-100"
+                          title="Editar nombre y detalles del proyecto"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     {proj.description && (
@@ -256,6 +268,15 @@ export const DashboardView: React.FC = () => {
         <EditProjectModal
           project={editingProject}
           onClose={() => setEditingProject(null)}
+        />
+      )}
+
+      {/* Modal para miembros del proyecto */}
+      {membersProject && (
+        <ProjectMembersModal
+          projectId={membersProject.id}
+          projectName={membersProject.name}
+          onClose={() => setMembersProject(null)}
         />
       )}
     </div>

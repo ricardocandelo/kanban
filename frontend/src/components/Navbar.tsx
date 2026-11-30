@@ -100,11 +100,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         {canManageProjectMembers && activeBoard?.project && onOpenProjectMembers && (
           <button
             onClick={onOpenProjectMembers}
-            className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-[#111a2e] dark:hover:bg-[#162544] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#1a2947] transition"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-[#111a2e] dark:hover:bg-[#162544] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#1a2947] transition cursor-pointer"
             title="Gestionar miembros y equipos"
           >
             <Users className="w-3.5 h-3.5 text-blue-500" />
-            <span>Miembros</span>
+            <span className="hidden sm:inline">Miembros</span>
           </button>
         )}
 

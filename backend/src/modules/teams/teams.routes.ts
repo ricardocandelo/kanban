@@ -461,10 +461,32 @@ router.post('/projects/:projectId/members', async (req: AuthenticatedRequest, re
     const { userId } = req.body;
     if (!userId) throw new BadRequestError('ID de usuario requerido');
 
+    const project = await prisma.project.findUnique({
+      where: { id: req.params.projectId },
+      select: { id: true, workspaceId: true },
+    });
+    if (!project) throw new NotFoundError('Proyecto no encontrado');
+
+    // Asegurar que el usuario pertenezca también al workspace del proyecto para poder acceder
+    await prisma.workspaceMember.upsert({
+      where: {
+        workspaceId_userId: {
+          workspaceId: project.workspaceId,
+          userId,
+        },
+      },
+      update: {},
+      create: {
+        workspaceId: project.workspaceId,
+        userId,
+        role: 'MEMBER',
+      },
+    });
+
     const member = await prisma.projectMember.upsert({
       where: { projectId_userId: { projectId: req.params.projectId, userId } },
       update: {},
-      create: { projectId: req.params.projectId, userId },
+      create: { projectId: req.params.projectId, userId, role: 'MEMBER' },
       include: {
         user: { select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } },
       },

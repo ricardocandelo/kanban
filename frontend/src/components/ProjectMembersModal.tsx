@@ -31,7 +31,7 @@ export const ProjectMembersModal: React.FC<ProjectMembersModalProps> = ({
   onClose,
 }) => {
   const queryClient = useQueryClient();
-  const { currentWorkspace } = useAuthStore();
+  const { user, currentWorkspace } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'members' | 'add_user' | 'add_team' | 'share'>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const [inviteRole, setInviteRole] = useState<'VIEWER' | 'MEMBER' | 'ADMIN'>('MEMBER');
@@ -46,12 +46,16 @@ export const ProjectMembersModal: React.FC<ProjectMembersModalProps> = ({
     },
   });
 
-  // 2. Obtener usuarios globales del workspace para poder agregar
+  // 2. Obtener usuarios para poder agregar (Super Admin busca globalmente; de lo contrario en el workspace)
+  const isSuper = user?.isSuperAdmin;
   const { data: allUsers = [] } = useQuery<User[]>({
-    queryKey: ['users', searchQuery, currentWorkspace?.id],
+    queryKey: ['users', searchQuery, isSuper ? 'global' : currentWorkspace?.id],
     queryFn: async () => {
       const res = await api.get('/users', {
-        params: { q: searchQuery || undefined, workspaceId: currentWorkspace?.id },
+        params: {
+          q: searchQuery || undefined,
+          workspaceId: isSuper ? undefined : currentWorkspace?.id,
+        },
       });
       return res.data.data;
     },
@@ -110,10 +114,11 @@ export const ProjectMembersModal: React.FC<ProjectMembersModalProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project_members', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['projects', currentWorkspace?.id] });
       toast.success('Usuario agregado al proyecto');
     },
-    onError: () => {
-      toast.error('Error al agregar usuario al proyecto');
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message || 'Error al agregar usuario al proyecto');
     },
   });
 
@@ -284,6 +289,10 @@ export const ProjectMembersModal: React.FC<ProjectMembersModalProps> = ({
           {/* TAB 2: AGREGAR POR USUARIO */}
           {activeTab === 'add_user' && (
             <div className="space-y-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Selecciona o busca usuarios registrados para agregarlos a este proyecto.
+              </p>
+
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -296,50 +305,59 @@ export const ProjectMembersModal: React.FC<ProjectMembersModalProps> = ({
               </div>
 
               <div className="space-y-2 max-h-72 overflow-y-auto">
-                {allUsers.map((u) => {
-                  const isAlreadyMember = memberIds.has(u.id);
-                  return (
-                    <div
-                      key={u.id}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#101a30] border border-slate-200 dark:border-[#1a2947] flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        {u.avatarUrl ? (
-                          <img
-                            src={u.avatarUrl}
-                            alt=""
-                            className="w-8 h-8 rounded-full object-cover border border-slate-300 dark:border-[#1a2947]"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs">
-                            {u.firstName.charAt(0)}
+                {allUsers.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400 space-y-1">
+                    <p>No se encontraron usuarios disponibles con ese criterio.</p>
+                    <p className="text-[11px] text-slate-500">
+                      Si la persona aún no está registrada, ve a la pestaña <strong>"Compartir enlace"</strong> para invitarla.
+                    </p>
+                  </div>
+                ) : (
+                  allUsers.map((u) => {
+                    const isAlreadyMember = memberIds.has(u.id);
+                    return (
+                      <div
+                        key={u.id}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-[#101a30] border border-slate-200 dark:border-[#1a2947] flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          {u.avatarUrl ? (
+                            <img
+                              src={u.avatarUrl}
+                              alt=""
+                              className="w-8 h-8 rounded-full object-cover border border-slate-300 dark:border-[#1a2947]"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs">
+                              {u.firstName.charAt(0)}
+                            </div>
+                          )}
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white">
+                              {u.firstName} {u.lastName}
+                            </div>
+                            <div className="text-[11px] text-slate-400">{u.email}</div>
                           </div>
-                        )}
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 dark:text-white">
-                            {u.firstName} {u.lastName}
-                          </div>
-                          <div className="text-[11px] text-slate-400">{u.email}</div>
                         </div>
-                      </div>
 
-                      {isAlreadyMember ? (
-                        <span className="text-[11px] font-semibold text-blue-500 flex items-center gap-1">
-                          <Check className="w-3.5 h-3.5" />
-                          Ya es Miembro
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => addMemberMutation.mutate(u.id)}
-                          disabled={addMemberMutation.isPending}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition"
-                        >
-                          + Agregar
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                        {isAlreadyMember ? (
+                          <span className="text-[11px] font-semibold text-blue-500 flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" />
+                            Ya es Miembro
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => addMemberMutation.mutate(u.id)}
+                            disabled={addMemberMutation.isPending}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition"
+                          >
+                            + Agregar
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           )}
