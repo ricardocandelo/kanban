@@ -19,6 +19,7 @@ import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import teamsRoutes from './modules/teams/teams.routes.js';
 import invitesRoutes from './modules/invites/invites.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -82,6 +83,7 @@ export const createApp = (): Express => {
   app.use('/api', usersRoutes);
   app.use('/api', teamsRoutes);
   app.use('/api', invitesRoutes);
+  app.use('/api', adminRoutes);
 
   // Manejador centralizado de errores
   app.use(errorHandler);

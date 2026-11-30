@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Plus,
   X,
+  BarChart2,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore.js';
 import { useQuery } from '@tanstack/react-query';
@@ -181,6 +182,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Users className="w-4 h-4 opacity-80 text-blue-500" />
             <span>{user?.isSuperAdmin ? 'Usuarios y equipos' : 'Equipos y miembros'}</span>
           </button>
+
+          {/* Analytics — solo Super Admin */}
+          {user?.isSuperAdmin && (
+            <NavLink
+              to="/admin/analytics"
+              onClick={handleNavClick}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition ${
+                  isActive
+                    ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#101a30]'
+                }`
+              }
+            >
+              <BarChart2 className="w-4 h-4 opacity-80 text-purple-500" />
+              <span>Analíticas</span>
+              <span className="ml-auto text-[9px] font-bold uppercase tracking-wider text-purple-500 bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded">
+                Admin
+              </span>
+            </NavLink>
+          )}
         </div>
 
         {/* Sección Proyectos */}
