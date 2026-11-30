@@ -105,9 +105,10 @@ export const AdminAnalyticsPage: React.FC = () => {
   const { totals, charts, topWorkspaces, topUsers } = data;
 
   // Formato fecha corta para ejes
-  const fmtDate = (d: string) => {
+  const fmtDate = (d: any) => {
+    if (!d) return '';
     const dt = new Date(d);
-    return `${dt.getDate()}/${dt.getMonth() + 1}`;
+    return isNaN(dt.getTime()) ? String(d) : `${dt.getDate()}/${dt.getMonth() + 1}`;
   };
 
   return (
