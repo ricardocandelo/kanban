@@ -12,6 +12,7 @@ import { DashboardPage } from './pages/DashboardPage.js';
 import { BoardPage } from './pages/BoardPage.js';
 import { InvitePage } from './pages/InvitePage.js';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage.js';
+import { AdminUsersPage } from './pages/AdminUsersPage.js';
 import { useThemeStore } from './stores/themeStore.js';
 
 const queryClient = new QueryClient({
@@ -72,6 +73,7 @@ export const App: React.FC = () => {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/boards/:boardId" element={<BoardPage />} />
             <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
           </Route>
 
           {/* Fallback */}
