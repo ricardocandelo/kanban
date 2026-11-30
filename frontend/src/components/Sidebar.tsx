@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -11,11 +11,13 @@ import {
   X,
   BarChart2,
   UserCog,
+  Pencil,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client.js';
 import { Project } from '../types/index.js';
+import { EditProjectModal } from './EditProjectModal.js';
 
 interface SidebarProps {
   isMobile?: boolean;
@@ -38,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, currentWorkspace, workspaces, setCurrentWorkspace, logout } = useAuthStore();
   const navigate = useNavigate();
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
 
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['projects', currentWorkspace?.id],
@@ -56,7 +59,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <aside className="w-[260px] sm:w-[250px] shrink-0 bg-white dark:bg-[#0b1120] border-r border-slate-200 dark:border-[#1a2947] flex flex-col h-full text-slate-700 dark:text-slate-300 select-none shadow-xl lg:shadow-none transition-colors">
+    <>
+      <aside className="w-[260px] sm:w-[250px] shrink-0 bg-white dark:bg-[#0b1120] border-r border-slate-200 dark:border-[#1a2947] flex flex-col h-full text-slate-700 dark:text-slate-300 select-none shadow-xl lg:shadow-none transition-colors">
       {/* Brand (Estilo FlowBoard) con Botón Cerrar en Móvil */}
       <div className="h-[60px] flex items-center justify-between px-4 border-b border-slate-200 dark:border-[#1a2947]">
         <div className="flex items-center gap-2.5">
@@ -257,15 +261,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       if (defaultBoardId) navigate(`/boards/${defaultBoardId}`);
                       handleNavClick();
                     }}
-                    className="flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#101a30] hover:text-slate-900 dark:hover:text-white cursor-pointer transition"
+                    className="flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#101a30] hover:text-slate-900 dark:hover:text-white cursor-pointer transition group"
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       <FolderKanban className="w-4 h-4 text-blue-500 shrink-0" />
                       <span className="truncate">{proj.name}</span>
                     </div>
-                    <span className="text-[10px] px-1 rounded bg-slate-100 dark:bg-[#101a30] text-slate-400 font-mono">
-                      {proj.key}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] px-1 rounded bg-slate-100 dark:bg-[#101a30] text-slate-400 font-mono group-hover:hidden">
+                        {proj.key}
+                      </span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setEditingProject(proj); }}
+                        className="hidden group-hover:flex items-center justify-center p-1 rounded text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 transition"
+                        title="Editar proyecto"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Sub-tableros del proyecto */}
@@ -334,5 +347,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
     </aside>
+
+      {/* Modal edición de proyecto */}
+      {editingProject && (
+        <EditProjectModal
+          project={editingProject}
+          onClose={() => setEditingProject(null)}
+        />
+      )}
+    </>
   );
 };
+
+
