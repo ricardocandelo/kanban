@@ -112,8 +112,9 @@ export const AdminAnalyticsPage: React.FC = () => {
   };
 
   return (
-    <div className="p-5 md:p-7 max-w-7xl mx-auto space-y-8 pb-16">
-      {/* Header */}
+    <div className="flex-1 overflow-y-auto w-full">
+      <div className="p-5 md:p-7 max-w-7xl mx-auto space-y-8 pb-16">
+        {/* Header */}
       <div>
         <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Activity className="w-5 h-5 text-blue-500" />
@@ -328,5 +329,6 @@ export const AdminAnalyticsPage: React.FC = () => {
         Datos en tiempo real · FlowBoard Super Admin
       </p>
     </div>
+  </div>
   );
 };

@@ -229,8 +229,9 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   return (
-    <div className="p-5 md:p-7 max-w-7xl mx-auto space-y-6 pb-16">
-      {/* Header */}
+    <div className="flex-1 overflow-y-auto w-full">
+      <div className="p-5 md:p-7 max-w-7xl mx-auto space-y-6 pb-16">
+        {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -506,5 +507,6 @@ export const AdminUsersPage: React.FC = () => {
         />
       )}
     </div>
+  </div>
   );
 };
