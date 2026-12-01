@@ -1,5 +1,5 @@
 import { prisma } from '../../config/db.js';
-import { NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { calculatePosition } from '../../utils/fractional.js';
 import {
   CreateTaskInput,
@@ -131,12 +131,37 @@ export class TasksService {
   }
 
   static async update(taskId: string, userId: string, input: UpdateTaskInput) {
+    const currentTask = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: { startDate: true, dueDate: true },
+    });
+    if (!currentTask) throw new NotFoundError('Tarea no encontrada');
+
+    const startDate =
+      input.startDate !== undefined
+        ? input.startDate
+          ? new Date(input.startDate)
+          : null
+        : currentTask.startDate;
+    const dueDate =
+      input.dueDate !== undefined
+        ? input.dueDate
+          ? new Date(input.dueDate)
+          : null
+        : currentTask.dueDate;
+
+    if (startDate && dueDate && startDate > dueDate) {
+      throw new BadRequestError(
+        'La fecha de entrega debe ser igual o posterior a la fecha de inicio'
+      );
+    }
+
     const task = await prisma.task.update({
       where: { id: taskId },
       data: {
         ...input,
-        startDate: input.startDate ? new Date(input.startDate) : undefined,
-        dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
+        startDate: input.startDate !== undefined ? startDate : undefined,
+        dueDate: input.dueDate !== undefined ? dueDate : undefined,
       },
       include: {
         column: {

@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { Board, TaskPriority } from '../types/index.js';
 import { X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { dateInputToISOString } from '../utils/dates.js';
 
 interface CreateTaskModalProps {
   board: Board;
@@ -16,6 +17,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ board, onClose
   const [description, setDescription] = useState('');
   const [columnId, setColumnId] = useState(board.columns?.[0]?.id || '');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
 
@@ -36,7 +38,8 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ board, onClose
         title,
         description: description || undefined,
         priority,
-        dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
+        startDate: dateInputToISOString(startDate),
+        dueDate: dateInputToISOString(dueDate),
         assigneeIds: selectedAssigneeIds.length > 0 ? selectedAssigneeIds : undefined,
       };
       const res = await api.post(`/columns/${columnId}/tasks`, payload);
@@ -99,7 +102,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ board, onClose
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Columna de Inicio
+                Columna
               </label>
               <select
                 value={columnId}
@@ -131,16 +134,31 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ board, onClose
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Fecha de Entrega
-            </label>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg text-xs bg-slate-50 dark:bg-[#101a30] border border-slate-200 dark:border-[#1a2947] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Fecha de Inicio
+              </label>
+              <input
+                type="date"
+                max={dueDate || undefined}
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-lg text-xs bg-slate-50 dark:bg-[#101a30] border border-slate-200 dark:border-[#1a2947] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Fecha de Entrega
+              </label>
+              <input
+                type="date"
+                min={startDate || undefined}
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-lg text-xs bg-slate-50 dark:bg-[#101a30] border border-slate-200 dark:border-[#1a2947] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              />
+            </div>
           </div>
 
           {/* Selector de Asignados */}

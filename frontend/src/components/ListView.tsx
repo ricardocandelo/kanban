@@ -2,6 +2,7 @@ import React from 'react';
 import { Board, Task } from '../types/index.js';
 import { useBoardStore } from '../stores/boardStore.js';
 import { Flag, CheckCircle2, Circle } from 'lucide-react';
+import { formatDate } from '../utils/dates.js';
 
 interface ListViewProps {
   board: Board;
@@ -41,13 +42,14 @@ export const ListView: React.FC<ListViewProps> = ({ board }) => {
                 <th className="py-3 px-4">Estado / Columna</th>
                 <th className="py-3 px-4">Prioridad</th>
                 <th className="py-3 px-4">Responsable</th>
+                <th className="py-3 px-4">Fecha Inicio</th>
                 <th className="py-3 px-4">Fecha Entrega</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a2947]/60">
               {filteredTasks.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                  <td colSpan={6} className="py-8 text-center text-slate-400 italic">
                     No hay tareas que coincidan con los filtros
                   </td>
                 </tr>
@@ -100,7 +102,10 @@ export const ListView: React.FC<ListViewProps> = ({ board }) => {
                       </div>
                     </td>
                     <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
-                      {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '—'}
+                      {formatDate(task.startDate)}
+                    </td>
+                    <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
+                      {formatDate(task.dueDate)}
                     </td>
                   </tr>
                 ))

@@ -11,6 +11,18 @@ export const createTaskSchema = z.object({
   nextPos: z.number().optional().nullable(),
   assigneeIds: z.array(z.string()).optional(),
   labelIds: z.array(z.string()).optional(),
+}).superRefine((task, ctx) => {
+  if (
+    task.startDate &&
+    task.dueDate &&
+    new Date(task.startDate).getTime() > new Date(task.dueDate).getTime()
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['dueDate'],
+      message: 'La fecha de entrega debe ser igual o posterior a la fecha de inicio',
+    });
+  }
 });
 
 export const updateTaskSchema = z.object({

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client.js';
-import { Task, Subtask, Comment, Attachment } from '../types/index.js';
+import { Task } from '../types/index.js';
+import { useBoardStore } from '../stores/boardStore.js';
+import { dateInputToISOString, toDateInputValue } from '../utils/dates.js';
 import {
   X,
   CheckSquare,
@@ -32,6 +34,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isAssigneePickerOpen, setIsAssigneePickerOpen] = useState(false);
+  const { activeBoard, setSelectedTaskId } = useBoardStore();
 
   // Obtener detalle completo de la tarea
   const { data: task, isLoading } = useQuery<Task>({
@@ -76,6 +79,47 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['task', taskId] });
       queryClient.invalidateQueries({ queryKey: ['board'] });
+    },
+    onError: () => {
+      toast.error('No se pudo actualizar la tarea');
+    },
+  });
+
+  const moveTaskMutation = useMutation({
+    mutationFn: async (targetColumnId: string) => {
+      const targetColumn = activeBoard?.columns?.find((column) => column.id === targetColumnId);
+      if (!targetColumn) throw new Error('No se encontró la columna seleccionada');
+
+      const targetTasks = targetColumn.tasks.filter((item) => item.id !== taskId);
+      const previousTask = targetTasks[targetTasks.length - 1];
+      const res = await api.post(`/tasks/${taskId}/move`, {
+        targetColumnId,
+        prevPos: previousTask?.position ?? null,
+        nextPos: null,
+      });
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['task', taskId] });
+      queryClient.invalidateQueries({ queryKey: ['board'] });
+      toast.success('Tarea movida a otra columna');
+    },
+    onError: () => {
+      toast.error('No se pudo mover la tarea');
+    },
+  });
+
+  const deleteTaskMutation = useMutation({
+    mutationFn: async () => {
+      await api.delete(`/tasks/${taskId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['board'] });
+      setSelectedTaskId(null);
+      toast.success('Tarea eliminada');
+    },
+    onError: () => {
+      toast.error('No se pudo eliminar la tarea');
     },
   });
 
@@ -217,7 +261,21 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`¿Eliminar la tarea "${task.title}"? Esta acción no se puede deshacer.`)) {
+                  deleteTaskMutation.mutate();
+                }
+              }}
+              disabled={deleteTaskMutation.isPending}
+              aria-label="Eliminar tarea"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+            <button
               onClick={onClose}
+              type="button"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               <X className="w-5 h-5" />
@@ -235,7 +293,8 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
                 type="text"
                 defaultValue={task.title}
                 onBlur={(e) => {
-                  if (e.target.value !== task.title) {
+                  if (e.target.value.trim() && e.target.value.trim() !== task.title) {
+                    e.target.value = e.target.value.trim();
                     updateMutation.mutate({ title: e.target.value });
                   }
                 }}
@@ -473,7 +532,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
               </label>
               <select
                 value={task.priority}
-                onChange={(e) => updateMutation.mutate({ priority: e.target.value as any })}
+                onChange={(e) => updateMutation.mutate({ priority: e.target.value as Task['priority'] })}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500"
               >
                 <option value="LOW">Baja</option>
@@ -481,6 +540,36 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
                 <option value="HIGH">Alta</option>
                 <option value="URGENT">Urgente</option>
               </select>
+            </div>
+
+            {/* Columna y estado */}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                  Columna
+                </label>
+                <select
+                  value={task.columnId}
+                  onChange={(e) => moveTaskMutation.mutate(e.target.value)}
+                  disabled={moveTaskMutation.isPending || !activeBoard?.columns?.length}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
+                >
+                  {activeBoard?.columns?.map((column) => (
+                    <option key={column.id} value={column.id}>
+                      {column.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={task.isCompleted}
+                  onChange={(e) => updateMutation.mutate({ isCompleted: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-500"
+                />
+                Tarea completada
+              </label>
             </div>
 
             {/* Fechas */}
@@ -492,12 +581,16 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
                 <span className="text-[11px] text-slate-400 block mb-1">Fecha de Inicio:</span>
                 <input
                   type="date"
-                  value={task.startDate ? task.startDate.split('T')[0] : ''}
-                  onChange={(e) =>
-                    updateMutation.mutate({
-                      startDate: e.target.value ? new Date(e.target.value).toISOString() : null,
-                    })
-                  }
+                  value={toDateInputValue(task.startDate)}
+                  max={toDateInputValue(task.dueDate) || undefined}
+                  onChange={(e) => {
+                    const startDate = e.target.value;
+                    if (startDate && task.dueDate && startDate > toDateInputValue(task.dueDate)) {
+                      toast.error('La fecha de inicio no puede ser posterior a la fecha de entrega');
+                      return;
+                    }
+                    updateMutation.mutate({ startDate: dateInputToISOString(startDate) });
+                  }}
                   className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300"
                 />
               </div>
@@ -505,12 +598,16 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ taskId, onClos
                 <span className="text-[11px] text-slate-400 block mb-1">Fecha de Entrega:</span>
                 <input
                   type="date"
-                  value={task.dueDate ? task.dueDate.split('T')[0] : ''}
-                  onChange={(e) =>
-                    updateMutation.mutate({
-                      dueDate: e.target.value ? new Date(e.target.value).toISOString() : null,
-                    })
-                  }
+                  value={toDateInputValue(task.dueDate)}
+                  min={toDateInputValue(task.startDate) || undefined}
+                  onChange={(e) => {
+                    const dueDate = e.target.value;
+                    if (dueDate && task.startDate && dueDate < toDateInputValue(task.startDate)) {
+                      toast.error('La fecha de entrega no puede ser anterior a la fecha de inicio');
+                      return;
+                    }
+                    updateMutation.mutate({ dueDate: dateInputToISOString(dueDate) });
+                  }}
                   className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300"
                 />
               </div>
