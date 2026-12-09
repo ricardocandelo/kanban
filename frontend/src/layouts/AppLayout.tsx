@@ -9,6 +9,7 @@ import { UsersAndTeamsModal } from '../components/UsersAndTeamsModal.js';
 import { ProjectMembersModal } from '../components/ProjectMembersModal.js';
 import { UserProfileModal } from '../components/UserProfileModal.js';
 import { WorkspaceManagementModal } from '../components/WorkspaceManagementModal.js';
+import { ManageColumnsModal } from '../components/ManageColumnsModal.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useBoardStore } from '../stores/boardStore.js';
 
@@ -18,6 +19,7 @@ export const AppLayout: React.FC = () => {
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isUsersModalOpen, setIsUsersModalOpen] = useState(false);
   const [isProjectMembersModalOpen, setIsProjectMembersModalOpen] = useState(false);
+  const [columnsModalTab, setColumnsModalTab] = useState<'columns' | 'permissions' | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [workspaceModalMode, setWorkspaceModalMode] = useState<'create' | 'delete' | null>(null);
   const { activeBoard, selectedTaskId, setSelectedTaskId } = useBoardStore();
@@ -77,6 +79,7 @@ export const AppLayout: React.FC = () => {
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
           onOpenCreateTask={() => setIsTaskModalOpen(true)}
           onOpenProjectMembers={() => setIsProjectMembersModalOpen(true)}
+          onOpenManageColumns={(tab = 'columns') => setColumnsModalTab(tab)}
         />
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-[#060911]">
           <Outlet />
@@ -111,6 +114,14 @@ export const AppLayout: React.FC = () => {
           projectId={activeBoard.project.id}
           projectName={activeBoard.project.name}
           onClose={() => setIsProjectMembersModalOpen(false)}
+        />
+      )}
+
+      {columnsModalTab && activeBoard && (
+        <ManageColumnsModal
+          board={activeBoard}
+          initialTab={columnsModalTab}
+          onClose={() => setColumnsModalTab(null)}
         />
       )}
 

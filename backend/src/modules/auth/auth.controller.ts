@@ -15,6 +15,12 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
 };
 
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: COOKIE_OPTIONS.httpOnly,
+  secure: COOKIE_OPTIONS.secure,
+  sameSite: COOKIE_OPTIONS.sameSite,
+};
+
 export class AuthController {
   static async register(req: Request, res: Response, next: NextFunction) {
     try {
@@ -29,6 +35,7 @@ export class AuthController {
           user: result.user,
           workspace: result.workspace,
           accessToken: result.accessToken,
+          refreshExpiresAt: result.refreshExpiresAt,
         },
       });
     } catch (error) {
@@ -49,6 +56,7 @@ export class AuthController {
           user: result.user,
           workspaces: result.workspaces,
           accessToken: result.accessToken,
+          refreshExpiresAt: result.refreshExpiresAt,
         },
       });
     } catch (error) {
@@ -60,6 +68,7 @@ export class AuthController {
     try {
       const token = req.cookies?.refreshToken || req.body?.refreshToken;
       if (!token) {
+        res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
         res.status(401).json({ success: false, message: 'No refresh token provided' });
         return;
       }
@@ -69,9 +78,11 @@ export class AuthController {
         success: true,
         data: {
           accessToken: result.accessToken,
+          refreshExpiresAt: result.refreshExpiresAt,
         },
       });
     } catch (error) {
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       next(error);
     }
   }
@@ -80,7 +91,7 @@ export class AuthController {
     try {
       const token = req.cookies?.refreshToken;
       await AuthService.logout(token);
-      res.clearCookie('refreshToken', COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       res.json({ success: true, message: 'Sesión cerrada exitosamente' });
     } catch (error) {
       next(error);
@@ -110,7 +121,7 @@ export class AuthController {
     try {
       const data = changePasswordSchema.parse(req.body);
       const result = await AuthService.changePassword(req.user!.userId, data);
-      res.clearCookie('refreshToken', COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       res.json(result);
     } catch (error) {
       next(error);

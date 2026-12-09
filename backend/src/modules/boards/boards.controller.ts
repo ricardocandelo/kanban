@@ -1,7 +1,12 @@
 import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware.js';
 import { BoardsService } from './boards.service.js';
-import { createBoardSchema, updateBoardSchema } from './boards.schemas.js';
+import {
+  createBoardSchema,
+  updateBoardSchema,
+  updateBoardColumnPermissionSchema,
+} from './boards.schemas.js';
+import { emitToBoard } from '../../sockets/index.js';
 
 export class BoardsController {
   static async list(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -15,7 +20,7 @@ export class BoardsController {
 
   static async getById(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const board = await BoardsService.getById(req.params.boardId);
+      const board = await BoardsService.getById(req.params.boardId, req.user!.userId);
       res.json({ success: true, data: board });
     } catch (error) {
       next(error);
@@ -25,7 +30,7 @@ export class BoardsController {
   static async create(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       const data = createBoardSchema.parse(req.body);
-      const board = await BoardsService.create(req.params.projectId, data);
+      const board = await BoardsService.create(req.params.projectId, req.user!.userId, data);
       res.status(201).json({ success: true, data: board });
     } catch (error) {
       next(error);
@@ -46,6 +51,37 @@ export class BoardsController {
     try {
       await BoardsService.delete(req.params.boardId);
       res.json({ success: true, message: 'Tablero eliminado con éxito' });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getColumnPermissions(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await BoardsService.getColumnPermissions(
+        req.params.boardId,
+        req.user!.userId
+      );
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async setColumnPermission(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const { canManageColumns } = updateBoardColumnPermissionSchema.parse(req.body);
+      const result = await BoardsService.setColumnPermission(
+        req.params.boardId,
+        req.user!.userId,
+        req.params.userId,
+        canManageColumns
+      );
+      emitToBoard(req.params.boardId, 'board:permissions_updated', {
+        userId: req.params.userId,
+        canManageColumns,
+      });
+      res.json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

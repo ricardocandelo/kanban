@@ -209,10 +209,16 @@ async function main() {
     board = await prisma.board.create({
       data: {
         projectId: project.id,
+        createdById: user.id,
         name: 'Tablero de Control y Fases',
         description: 'Seguimiento por fases del RFI V2 y de la homologación visual de interfaces.',
         isFavorite: true,
       },
+    });
+  } else if (!board.createdById) {
+    board = await prisma.board.update({
+      where: { id: board.id },
+      data: { createdById: user.id },
     });
   }
 

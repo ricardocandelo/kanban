@@ -6,6 +6,8 @@ import {
   Sun,
   Moon,
   Menu,
+  Columns3,
+  Shield,
 } from 'lucide-react';
 import { useBoardStore } from '../stores/boardStore.js';
 import { useThemeStore } from '../stores/themeStore.js';
@@ -16,12 +18,14 @@ interface NavbarProps {
   onOpenMobileMenu?: () => void;
   onOpenCreateTask: () => void;
   onOpenProjectMembers?: () => void;
+  onOpenManageColumns?: (initialTab?: 'columns' | 'permissions') => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenMobileMenu,
   onOpenCreateTask,
   onOpenProjectMembers,
+  onOpenManageColumns,
 }) => {
   const {
     activeBoard,
@@ -37,6 +41,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user, currentWorkspace } = useAuthStore();
   const canManageProjectMembers =
     user?.isSuperAdmin || currentWorkspace?.role === 'OWNER' || currentWorkspace?.role === 'ADMIN';
+  const canManageColumns = Boolean(activeBoard?.permissions?.canManageColumns);
+  const canManageColumnPermissions = Boolean(activeBoard?.permissions?.canManageColumnPermissions);
 
   return (
     <header className="h-[60px] border-b border-slate-200 dark:border-[#1a2947] bg-white dark:bg-[#0b1120] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 select-none transition-colors">
@@ -95,8 +101,30 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Acciones Responsivas: Miembros, Buscador, Filtro, Tema y Botón Nueva Tarea */}
+      {/* Acciones Responsivas: Columnas, Permisos, Miembros, Buscador, Filtro, Tema y Botón Nueva Tarea */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {canManageColumns && activeBoard && onOpenManageColumns && (
+          <button
+            onClick={() => onOpenManageColumns('columns')}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-[#111a2e] dark:hover:bg-[#162544] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#1a2947] transition cursor-pointer"
+            title="Gestionar columnas del tablero"
+          >
+            <Columns3 className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="hidden md:inline">Columnas</span>
+          </button>
+        )}
+
+        {canManageColumnPermissions && activeBoard && onOpenManageColumns && (
+          <button
+            onClick={() => onOpenManageColumns('permissions')}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-[#111a2e] dark:hover:bg-[#162544] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#1a2947] transition cursor-pointer"
+            title="Administrar permisos de columnas del tablero"
+          >
+            <Shield className="w-3.5 h-3.5 text-amber-500" />
+            <span className="hidden xl:inline">Permisos</span>
+          </button>
+        )}
+
         {canManageProjectMembers && activeBoard?.project && onOpenProjectMembers && (
           <button
             onClick={onOpenProjectMembers}

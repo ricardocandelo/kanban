@@ -3,6 +3,7 @@ import {
   DndContext,
   DragOverlay,
   closestCorners,
+  closestCenter,
   pointerWithin,
   KeyboardSensor,
   PointerSensor,
@@ -13,13 +14,21 @@ import {
   DragOverEvent,
   CollisionDetection,
 } from '@dnd-kit/core';
-import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  arrayMove,
+  horizontalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { Board, Column, Task } from '../types/index.js';
 import { KanbanColumn } from './KanbanColumn.js';
 import { KanbanCard } from './KanbanCard.js';
+import { ColumnFormModal } from './ColumnFormModal.js';
+import { DeleteColumnModal } from './DeleteColumnModal.js';
 import { api } from '../api/client.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBoardStore } from '../stores/boardStore.js';
+import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface KanbanBoardProps {
@@ -29,9 +38,15 @@ interface KanbanBoardProps {
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
   const queryClient = useQueryClient();
   const { searchQuery, priorityFilter } = useBoardStore();
+  const canManageColumns = Boolean(board.permissions?.canManageColumns);
 
   const [columns, setColumns] = useState<Column[]>(board.columns || []);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [activeColumn, setActiveColumn] = useState<Column | null>(null);
+  const [creatingColumn, setCreatingColumn] = useState(false);
+  const [editingColumn, setEditingColumn] = useState<Column | null>(null);
+  const [deletingColumn, setDeletingColumn] = useState<Column | null>(null);
+
   const originalColumnsRef = useRef<Column[]>(board.columns || []);
   const isDraggingRef = useRef(false);
 
@@ -45,7 +60,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 3,
+        distance: 4,
       },
     }),
     useSensor(KeyboardSensor, {
@@ -54,6 +69,16 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
   );
 
   const collisionDetectionStrategy: CollisionDetection = (args) => {
+    if (args.active.data.current?.type === 'Column') {
+      const columnContainers = args.droppableContainers.filter(
+        (container) => container.data.current?.type === 'Column'
+      );
+      return closestCenter({
+        ...args,
+        droppableContainers: columnContainers,
+      });
+    }
+
     const pointerCollisions = pointerWithin(args);
     if (pointerCollisions.length > 0) {
       return pointerCollisions;
@@ -61,16 +86,57 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
     return closestCorners(args);
   };
 
+  const persistColumnOrder = (nextColumns: Column[], rollbackColumns: Column[]) => {
+    queryClient.setQueryData(['board', board.id], (old: Board | undefined) => {
+      if (!old) return old;
+      return { ...old, columns: nextColumns };
+    });
+
+    api
+      .put(`/boards/${board.id}/columns/reorder`, {
+        columnIds: nextColumns.map((c) => c.id),
+      })
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['board', board.id] });
+      })
+      .catch((error) => {
+        console.error('Error al reordenar columnas:', error);
+        toast.error(error.response?.data?.message || 'No se pudo guardar el orden de columnas');
+        setColumns(rollbackColumns);
+        queryClient.invalidateQueries({ queryKey: ['board', board.id] });
+      });
+  };
+
+  const handleMoveColumnByStep = (columnId: string, direction: -1 | 1) => {
+    const index = columns.findIndex((c) => c.id === columnId);
+    const targetIndex = index + direction;
+    if (index === -1 || targetIndex < 0 || targetIndex >= columns.length) return;
+
+    const previous = columns;
+    const reordered = arrayMove(columns, index, targetIndex);
+    setColumns(reordered);
+    persistColumnOrder(reordered, previous);
+  };
+
   const handleDragStart = (event: DragStartEvent) => {
     isDraggingRef.current = true;
     originalColumnsRef.current = columns;
 
+    if (event.active.data.current?.type === 'Column') {
+      setActiveColumn(event.active.data.current.column);
+      setActiveTask(null);
+      return;
+    }
+
     if (event.active.data.current?.type === 'Task') {
       setActiveTask(event.active.data.current.task);
+      setActiveColumn(null);
     }
   };
 
   const handleDragOver = (event: DragOverEvent) => {
+    if (event.active.data.current?.type === 'Column') return;
+
     const { active, over } = event;
     if (!over) return;
 
@@ -79,20 +145,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
 
     if (activeId === overId) return;
 
-    const activeColumn = columns.find((col) =>
-      col.tasks.some((t) => t.id === activeId)
-    );
-
-    const overColumn =
+    const activeCol = columns.find((col) => col.tasks.some((t) => t.id === activeId));
+    const overCol =
       columns.find((col) => col.id === overId) ||
       columns.find((col) => col.tasks.some((t) => t.id === overId));
 
-    if (!activeColumn || !overColumn) return;
+    if (!activeCol || !overCol) return;
 
-    if (activeColumn.id !== overColumn.id) {
+    if (activeCol.id !== overCol.id) {
       setColumns((prevCols) => {
-        const sourceCol = prevCols.find((c) => c.id === activeColumn.id);
-        const destCol = prevCols.find((c) => c.id === overColumn.id);
+        const sourceCol = prevCols.find((c) => c.id === activeCol.id);
+        const destCol = prevCols.find((c) => c.id === overCol.id);
         if (!sourceCol || !destCol) return prevCols;
 
         const activeTaskIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
@@ -132,7 +195,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
 
   const handleDragEnd = (event: DragEndEvent) => {
     isDraggingRef.current = false;
-    const activeId = activeTask?.id || (event.active.id as string);
+
+    const draggedColumn = activeColumn;
+    const draggedTask = activeTask;
+    setActiveColumn(null);
     setActiveTask(null);
 
     const { over } = event;
@@ -143,10 +209,31 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
 
     const overId = over.id as string;
 
-    let currentColumn = columns.find((col) =>
-      col.tasks.some((t) => t.id === activeId)
-    );
+    // Reordenamiento de columnas
+    if (event.active.data.current?.type === 'Column' || draggedColumn) {
+      const activeColId = draggedColumn?.id || (event.active.id as string);
+      const targetCol =
+        columns.find((c) => c.id === overId) ||
+        columns.find((c) => c.tasks.some((t) => t.id === overId));
 
+      if (!targetCol || targetCol.id === activeColId) {
+        return;
+      }
+
+      const oldIndex = columns.findIndex((c) => c.id === activeColId);
+      const newIndex = columns.findIndex((c) => c.id === targetCol.id);
+      if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+      const reordered = arrayMove(columns, oldIndex, newIndex);
+      setColumns(reordered);
+      persistColumnOrder(reordered, originalColumnsRef.current);
+      return;
+    }
+
+    // Movimiento de tareas
+    const activeId = draggedTask?.id || (event.active.id as string);
+
+    let currentColumn = columns.find((col) => col.tasks.some((t) => t.id === activeId));
     if (!currentColumn) {
       currentColumn = columns.find((col) => col.id === overId);
     }
@@ -197,7 +284,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
               if (c.id === targetColumnId) {
                 return {
                   ...c,
-                  tasks: c.tasks.map((t) => (t.id === activeId ? { ...t, position: updatedTask.position } : t)),
+                  tasks: c.tasks.map((t) =>
+                    t.id === activeId ? { ...t, position: updatedTask.position } : t
+                  ),
                 };
               }
               return c;
@@ -213,37 +302,95 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ board }) => {
       });
   };
 
+  const columnIds = columns.map((c) => c.id);
+
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={collisionDetectionStrategy}
-      onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
-      onDragEnd={handleDragEnd}
-    >
-      <div className="flex-1 overflow-x-auto p-3 sm:p-6 flex gap-3 sm:gap-4 items-start h-full bg-[#f8fafc] dark:bg-[#060911] transition-colors snap-x snap-mandatory scroll-smooth">
-        {columns.map((col) => {
-          const filteredTasks = col.tasks.filter((t) => {
-            const matchesQuery =
-              !searchQuery ||
-              t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              t.description?.toLowerCase().includes(searchQuery.toLowerCase());
-            const matchesPriority =
-              priorityFilter === 'ALL' || t.priority === priorityFilter;
-            return matchesQuery && matchesPriority;
-          });
+    <>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetectionStrategy}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="flex-1 overflow-x-auto p-3 sm:p-6 flex gap-3 sm:gap-4 items-start h-full bg-[#f8fafc] dark:bg-[#060911] transition-colors snap-x snap-mandatory scroll-smooth">
+          <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
+            {columns.map((col, idx) => {
+              const filteredTasks = col.tasks.filter((t) => {
+                const matchesQuery =
+                  !searchQuery ||
+                  t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  t.description?.toLowerCase().includes(searchQuery.toLowerCase());
+                const matchesPriority =
+                  priorityFilter === 'ALL' || t.priority === priorityFilter;
+                return matchesQuery && matchesPriority;
+              });
 
-          return <KanbanColumn key={col.id} column={col} tasks={filteredTasks} />;
-        })}
-      </div>
+              return (
+                <KanbanColumn
+                  key={col.id}
+                  column={col}
+                  tasks={filteredTasks}
+                  canManageColumns={canManageColumns}
+                  isFirst={idx === 0}
+                  isLast={idx === columns.length - 1}
+                  onEditColumn={(c) => setEditingColumn(c)}
+                  onDeleteColumn={(c) => setDeletingColumn(c)}
+                  onMoveColumn={handleMoveColumnByStep}
+                />
+              );
+            })}
+          </SortableContext>
 
-      <DragOverlay dropAnimation={{ duration: 150, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}>
-        {activeTask ? (
-          <div className="rotate-1 scale-102 shadow-2xl opacity-95 pointer-events-none w-[286px]">
-            <KanbanCard task={activeTask} />
-          </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+          {canManageColumns && (
+            <button
+              type="button"
+              onClick={() => setCreatingColumn(true)}
+              className="w-[85vw] max-w-[310px] sm:w-[270px] shrink-0 snap-start py-4 px-4 rounded-2xl border-2 border-dashed border-slate-300/80 dark:border-[#1a2947] hover:border-blue-500/60 dark:hover:border-blue-500/50 bg-slate-100/40 dark:bg-[#0b1120]/50 hover:bg-blue-500/5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva columna
+            </button>
+          )}
+        </div>
+
+        <DragOverlay dropAnimation={{ duration: 150, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}>
+          {activeTask ? (
+            <div className="rotate-1 scale-102 shadow-2xl opacity-95 pointer-events-none w-[286px]">
+              <KanbanCard task={activeTask} />
+            </div>
+          ) : activeColumn ? (
+            <div className="opacity-95 pointer-events-none">
+              <KanbanColumn
+                column={activeColumn}
+                tasks={activeColumn.tasks || []}
+                isOverlay
+              />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+
+      {creatingColumn && (
+        <ColumnFormModal boardId={board.id} onClose={() => setCreatingColumn(false)} />
+      )}
+
+      {editingColumn && (
+        <ColumnFormModal
+          boardId={board.id}
+          column={editingColumn}
+          onClose={() => setEditingColumn(null)}
+        />
+      )}
+
+      {deletingColumn && (
+        <DeleteColumnModal
+          boardId={board.id}
+          column={deletingColumn}
+          allColumns={columns}
+          onClose={() => setDeletingColumn(null)}
+        />
+      )}
+    </>
   );
 };

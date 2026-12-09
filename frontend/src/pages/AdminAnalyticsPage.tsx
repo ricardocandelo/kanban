@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../api/client.js';
+import { api, isSessionExpiredError } from '../api/client.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -63,16 +63,25 @@ export const AdminAnalyticsPage: React.FC = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-analytics'],
     queryFn: async () => {
       const res = await api.get('/admin/analytics');
       return res.data.data;
     },
+    enabled: Boolean(user?.isSuperAdmin),
     refetchInterval: 60_000, // refresca cada minuto
   });
 
-  if (!user?.isSuperAdmin) {
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user.isSuperAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
         <Shield className="w-10 h-10 text-red-400" />
@@ -85,7 +94,7 @@ export const AdminAnalyticsPage: React.FC = () => {
     );
   }
 
-  if (isLoading) {
+  if (isLoading || isSessionExpiredError(error)) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />

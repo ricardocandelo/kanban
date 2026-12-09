@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { verifyAccessToken, TokenPayload } from '../utils/tokens.js';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors.js';
 import { prisma } from '../config/db.js';
@@ -30,7 +31,15 @@ export const authenticate = async (
     req.user = payload;
     next();
   } catch (error: any) {
-    next(new UnauthorizedError('Sesión expirada o token inválido'));
+    if (error instanceof jwt.TokenExpiredError) {
+      next(new UnauthorizedError('Sesión expirada', { code: 'TOKEN_EXPIRED' }));
+      return;
+    }
+    if (error instanceof UnauthorizedError) {
+      next(error);
+      return;
+    }
+    next(new UnauthorizedError('Sesión expirada o token inválido', { code: 'INVALID_TOKEN' }));
   }
 };
 

@@ -10,7 +10,7 @@ interface UserProfileModalProps {
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ onClose }) => {
-  const { user, setAuth } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
@@ -70,8 +70,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ onClose }) =
         avatarUrl: avatarUrl || null,
       });
       const updatedUser = res.data.data;
-      const token = localStorage.getItem('flowboard_access_token') || '';
-      setAuth(updatedUser, token);
+      updateUser(updatedUser);
       toast.success('Perfil actualizado con éxito');
       onClose();
     } catch {

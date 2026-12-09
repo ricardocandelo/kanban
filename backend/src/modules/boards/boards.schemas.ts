@@ -12,5 +12,10 @@ export const updateBoardSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 
+export const updateBoardColumnPermissionSchema = z.object({
+  canManageColumns: z.boolean(),
+});
+
 export type CreateBoardInput = z.infer<typeof createBoardSchema>;
 export type UpdateBoardInput = z.infer<typeof updateBoardSchema>;
+export type UpdateBoardColumnPermissionInput = z.infer<typeof updateBoardColumnPermissionSchema>;

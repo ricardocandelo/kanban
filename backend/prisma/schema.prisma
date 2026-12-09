@@ -49,7 +49,9 @@ enum ActivityAction {
   ATTACHMENT_UPLOADED
   MEMBER_INVITED
   COLUMN_CREATED
+  COLUMN_UPDATED
   COLUMN_MOVED
+  COLUMN_DELETED
 }
 
 model User {
@@ -72,6 +74,7 @@ model User {
   sentInvitations  WorkspaceInvitation[] @relation("SentInvitations")
   projectMembers   ProjectMember[]
   boardMembers     BoardMember[]
+  createdBoards    Board[]           @relation("CreatedBoards")
   assignedTasks    TaskAssignee[]
   createdTasks     Task[]            @relation("CreatedTasks")
   comments         Comment[]
@@ -191,6 +194,8 @@ model Board {
   id          String        @id @default(uuid())
   projectId   String
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?         @relation("CreatedBoards", fields: [createdById], references: [id], onDelete: SetNull)
   name        String
   description String?
   isFavorite  Boolean       @default(false)
@@ -202,15 +207,18 @@ model Board {
   members     BoardMember[]
 
   @@index([projectId])
+  @@index([createdById])
 }
 
 model BoardMember {
-  id        String   @id @default(uuid())
-  boardId   String
-  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  id               String   @id @default(uuid())
+  boardId          String
+  board            Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canManageColumns Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now()) @updatedAt
 
   @@unique([boardId, userId])
   @@index([userId])

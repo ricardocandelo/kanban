@@ -68,6 +68,7 @@ export class ProjectsService {
       const defaultBoard = await tx.board.create({
         data: {
           projectId: project.id,
+          createdById: userId,
           name: 'Tablero Principal',
           description: 'Flujo de trabajo predeterminado',
         },

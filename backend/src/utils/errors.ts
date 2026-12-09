@@ -17,8 +17,8 @@ export class NotFoundError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = 'No autorizado') {
-    super(message, 401);
+  constructor(message = 'No autorizado', details?: any) {
+    super(message, 401, details);
   }
 }
 

@@ -30,9 +30,9 @@ export const RegisterPage: React.FC = () => {
         inviteToken: inviteToken || undefined,
         workspaceName: workspaceName || undefined,
       });
-      const { user, accessToken, workspace } = res.data.data;
+      const { user, accessToken, workspace, refreshExpiresAt } = res.data.data;
 
-      setAuth(user, accessToken, [workspace]);
+      setAuth(user, accessToken, [workspace], refreshExpiresAt);
       toast.success(`¡Cuenta creada exitosamente! Bienvenido, ${user.firstName}.`);
       if (inviteToken) {
         sessionStorage.removeItem('pending_invite_token');

@@ -61,12 +61,35 @@ export interface Project {
   };
 }
 
+export interface BoardPermissions {
+  canManageColumns: boolean;
+  canManageColumnPermissions: boolean;
+  isBoardCreator: boolean;
+  isSystemAdmin: boolean;
+}
+
+export interface BoardColumnPermissionUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  avatarUrl?: string | null;
+  isSuperAdmin: boolean;
+  isBoardCreator: boolean;
+  hasExplicitPermission: boolean;
+  canManageColumns: boolean;
+  source: 'project' | 'workspace';
+}
+
 export interface Board {
   id: string;
   projectId: string;
+  createdById?: string | null;
+  createdBy?: User | null;
   name: string;
   description?: string | null;
   isFavorite: boolean;
+  permissions?: BoardPermissions;
   project?: {
     id: string;
     name: string;
@@ -76,6 +99,7 @@ export interface Board {
       id: string;
       name: string;
       slug: string;
+      ownerId?: string;
     };
   };
   columns?: Column[];

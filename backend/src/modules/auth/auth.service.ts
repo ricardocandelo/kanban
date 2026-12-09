@@ -83,12 +83,13 @@ export class AuthService {
 
     const accessToken = signAccessToken({ userId: user.user.id, email: user.user.email });
     const refreshToken = signRefreshToken({ userId: user.user.id, email: user.user.email });
+    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     await prisma.refreshToken.create({
       data: {
         token: refreshToken,
         userId: user.user.id,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: refreshExpiresAt,
       },
     });
 
@@ -104,6 +105,7 @@ export class AuthService {
       workspace: user.workspace,
       accessToken,
       refreshToken,
+      refreshExpiresAt: refreshExpiresAt.toISOString(),
     };
   }
 
@@ -134,12 +136,13 @@ export class AuthService {
 
     const accessToken = signAccessToken({ userId: user.id, email: user.email });
     const refreshToken = signRefreshToken({ userId: user.id, email: user.email });
+    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     await prisma.refreshToken.create({
       data: {
         token: refreshToken,
         userId: user.id,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: refreshExpiresAt,
       },
     });
 
@@ -158,6 +161,7 @@ export class AuthService {
       })),
       accessToken,
       refreshToken,
+      refreshExpiresAt: refreshExpiresAt.toISOString(),
     };
   }
 
@@ -178,25 +182,30 @@ export class AuthService {
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
       });
-      if (!user) throw new UnauthorizedError('Usuario no encontrado');
+      if (!user || !user.isActive) {
+        await prisma.refreshToken.deleteMany({ where: { userId: payload.userId } });
+        throw new UnauthorizedError('Usuario no encontrado o cuenta desactivada');
+      }
 
       // Rotar refresh token
       await prisma.refreshToken.delete({ where: { id: stored.id } });
 
       const newAccessToken = signAccessToken({ userId: user.id, email: user.email });
       const newRefreshToken = signRefreshToken({ userId: user.id, email: user.email });
+      const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
       await prisma.refreshToken.create({
         data: {
           token: newRefreshToken,
           userId: user.id,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          expiresAt: refreshExpiresAt,
         },
       });
 
       return {
         accessToken: newAccessToken,
         refreshToken: newRefreshToken,
+        refreshExpiresAt: refreshExpiresAt.toISOString(),
       };
     } catch {
       throw new UnauthorizedError('Sesión expirada');
@@ -221,6 +230,7 @@ export class AuthService {
         firstName: true,
         lastName: true,
         avatarUrl: true,
+        isActive: true,
         isSuperAdmin: true,
         workspaces: {
           include: {
@@ -229,7 +239,9 @@ export class AuthService {
         },
       },
     });
-    if (!user) throw new UnauthorizedError('Usuario no encontrado');
+    if (!user || !user.isActive) {
+      throw new UnauthorizedError('Usuario no encontrado o cuenta desactivada');
+    }
     return user;
   }
 

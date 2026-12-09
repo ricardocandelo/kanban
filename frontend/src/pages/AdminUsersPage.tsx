@@ -146,7 +146,15 @@ export const AdminUsersPage: React.FC = () => {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', isSuperAdmin: false });
   const [showPw, setShowPw] = useState(false);
 
-  if (!currentUser?.isSuperAdmin) {
+  if (!currentUser) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="w-7 h-7 text-blue-500 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!currentUser.isSuperAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
         <Shield className="w-10 h-10 text-red-400" />

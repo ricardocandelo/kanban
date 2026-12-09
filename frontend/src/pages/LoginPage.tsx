@@ -20,8 +20,8 @@ export const LoginPage: React.FC = () => {
     try {
       setLoading(true);
       const res = await api.post('/auth/login', { email, password });
-      const { user, accessToken, workspaces } = res.data.data;
-      setAuth(user, accessToken, workspaces);
+      const { user, accessToken, workspaces, refreshExpiresAt } = res.data.data;
+      setAuth(user, accessToken, workspaces, refreshExpiresAt);
       toast.success(`¡Bienvenido de vuelta, ${user.firstName}!`);
 
       // Si hay invite pendiente, aceptarlo y redirigir a la página de invitación

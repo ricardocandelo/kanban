@@ -1,9 +1,12 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from './stores/authStore.js';
 import { AppLayout } from './layouts/AppLayout.js';
+import { SessionManager } from './components/SessionManager.js';
+import { refreshAccessToken } from './api/client.js';
+import { ACCESS_TOKEN_KEY, isRefreshSessionExpired, isTokenExpired } from './utils/authToken.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { RegisterPage } from './pages/RegisterPage.js';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.js';
@@ -20,14 +23,45 @@ const queryClient = new QueryClient({
     queries: {
       refetchOnWindowFocus: false,
       staleTime: 1000 * 30, // 30s
+      retry: (failureCount, error: any) => {
+        const status = error?.response?.status;
+        if (status === 401 || status === 403 || status === 404 || error?.isSessionExpired) {
+          return false;
+        }
+        return failureCount < 1;
+      },
     },
   },
 });
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isLoading } = useAuthStore();
+  const { user, accessToken, isLoading, expireSession } = useAuthStore();
+  const location = useLocation();
+  const [isVerifyingToken, setIsVerifyingToken] = useState(false);
 
-  if (isLoading) {
+  const token = accessToken || localStorage.getItem(ACCESS_TOKEN_KEY);
+  const refreshExpired = isRefreshSessionExpired();
+  const tokenNeedsRefresh = Boolean(user && token && !refreshExpired && isTokenExpired(token, 0));
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    if (!user || !token || refreshExpired) {
+      if (user || token) {
+        expireSession(false);
+      }
+      return;
+    }
+
+    if (tokenNeedsRefresh) {
+      setIsVerifyingToken(true);
+      refreshAccessToken()
+        .catch(() => {})
+        .finally(() => setIsVerifyingToken(false));
+    }
+  }, [location.pathname, isLoading, user, token, refreshExpired, tokenNeedsRefresh, expireSession]);
+
+  if (isLoading || isVerifyingToken || tokenNeedsRefresh) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
@@ -35,8 +69,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
+  if (!user || !token || refreshExpired) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
   return <>{children}</>;
@@ -53,6 +87,7 @@ export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <SessionManager />
         <Routes>
           {/* Rutas Públicas */}
           <Route path="/login" element={<LoginPage />} />

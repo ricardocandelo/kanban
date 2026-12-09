@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../api/client.js';
+import { api, isSessionExpiredError } from '../api/client.js';
 import { Board } from '../types/index.js';
 import { useBoardStore } from '../stores/boardStore.js';
+import { useAuthStore } from '../stores/authStore.js';
 import { useSocket } from '../hooks/useSocket.js';
 import { KanbanBoard } from '../components/KanbanBoard.js';
 import { ListView } from '../components/ListView.js';
@@ -12,6 +13,7 @@ import { CalendarView } from '../components/CalendarView.js';
 export const BoardPage: React.FC = () => {
   const { boardId } = useParams<{ boardId: string }>();
   const { setActiveBoard, viewMode } = useBoardStore();
+  const { user } = useAuthStore();
 
   // Socket en tiempo real para este tablero
   useSocket(boardId);
@@ -22,7 +24,7 @@ export const BoardPage: React.FC = () => {
       const res = await api.get(`/boards/${boardId}`);
       return res.data.data;
     },
-    enabled: !!boardId,
+    enabled: !!boardId && !!user,
   });
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export const BoardPage: React.FC = () => {
     return () => setActiveBoard(null);
   }, [board, setActiveBoard]);
 
-  if (isLoading) {
+  if (isLoading || isSessionExpiredError(error) || !user) {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
