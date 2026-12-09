@@ -6,6 +6,10 @@ import { refreshAccessToken } from '../api/client.js';
 import { ACCESS_TOKEN_KEY } from '../utils/authToken.js';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const IS_SERVERLESS_HOST =
+  SOCKET_URL.includes('vercel.app') && import.meta.env.VITE_ENABLE_SOCKET !== 'true';
+
+export const isRealtimeSocketEnabled = () => !IS_SERVERLESS_HOST;
 
 export const useSocket = (boardId?: string) => {
   const socketRef = useRef<Socket | null>(null);
@@ -13,6 +17,7 @@ export const useSocket = (boardId?: string) => {
   const { accessToken, user } = useAuthStore();
 
   useEffect(() => {
+    if (IS_SERVERLESS_HOST) return;
     const token = accessToken || localStorage.getItem(ACCESS_TOKEN_KEY);
     if (!token || !user) return;
 
@@ -20,6 +25,7 @@ export const useSocket = (boardId?: string) => {
       auth: { token },
       withCredentials: true,
       transports: ['websocket', 'polling'],
+      reconnectionAttempts: 5,
     });
 
     socketRef.current = socket;

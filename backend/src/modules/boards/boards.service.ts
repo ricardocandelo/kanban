@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma, ensureDynamicColumnsSchema } from '../../config/db.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { CreateBoardInput, UpdateBoardInput } from './boards.schemas.js';
 import {
@@ -20,6 +20,8 @@ export class BoardsService {
   }
 
   static async getById(boardId: string, userId: string) {
+    await ensureDynamicColumnsSchema();
+
     const [board, permResult] = await Promise.all([
       prisma.board.findUnique({
         where: { id: boardId },
@@ -78,6 +80,8 @@ export class BoardsService {
   }
 
   static async create(projectId: string, userId: string, input: CreateBoardInput) {
+    await ensureDynamicColumnsSchema();
+
     return prisma.$transaction(async (tx) => {
       const board = await tx.board.create({
         data: {

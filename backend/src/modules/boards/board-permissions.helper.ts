@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma, ensureDynamicColumnsSchema } from '../../config/db.js';
 import { ForbiddenError, NotFoundError } from '../../utils/errors.js';
 
 export interface BoardPermissionSummary {
@@ -29,6 +29,8 @@ export async function getBoardPermissions(boardId: string, userId: string): Prom
   };
   permissions: BoardPermissionSummary;
 }> {
+  await ensureDynamicColumnsSchema();
+
   const [user, board, boardMember] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },

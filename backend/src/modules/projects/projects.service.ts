@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma, ensureDynamicColumnsSchema } from '../../config/db.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { CreateProjectInput, UpdateProjectInput } from './projects.schemas.js';
 
@@ -43,6 +43,8 @@ export class ProjectsService {
   }
 
   static async create(workspaceId: string, userId: string, input: CreateProjectInput) {
+    await ensureDynamicColumnsSchema();
+
     return prisma.$transaction(async (tx) => {
       const project = await tx.project.create({
         data: {
